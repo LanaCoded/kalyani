@@ -1,0 +1,43 @@
+# vassist default config. Copy to config.local.yaml for your overrides
+# (config.local.yaml is gitignored). API keys come from env vars, never files.
+
+llm:
+  backend: anthropic          # anthropic | ollama  (switchable at runtime from the HUD)
+  anthropic:
+    model: claude-sonnet-5
+    max_tokens: 4096
+    api_key: ""               # overridden by $ANTHROPIC_API_KEY
+  ollama:
+    base_url: http://localhost:11434
+    model: qwen2.5-coder:7b   # fully local; pull with: ollama pull qwen2.5-coder:7b
+  max_steps: 10               # max bash tool calls per request
+
+audio:
+  sample_rate: 16000
+  vad_silence_ms: 1200        # silence this long after speech = end of utterance
+  max_utterance_s: 15
+  min_utterance_s: 0.3
+
+stt:
+  model: small.en             # faster-whisper model id
+  device: cpu
+  compute_type: int8
+
+tts:
+  voice: en_US-lessac-medium
+  models_dir: ~/.local/share/vassist/models/piper
+
+paths:
+  models_dir: ~/.local/share/vassist/models
+  log_dir: ~/.local/share/vassist/logs
+  pid_file: ~/.local/share/vassist/vassist.pid
+
+safety:
+  mode: yolo                  # yolo: run everything except the hard denylist (always enforced)
+  # extra regex patterns to refuse, on top of the built-in hard denylist:
+  extra_denylist: []
+
+hud:
+  enabled: true
+  width: 440
+  height: 260

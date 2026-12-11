@@ -1,0 +1,67 @@
+# vassist
+
+A local push-to-talk voice assistant for Arch Linux + GNOME that can actually **do things** in
+your terminal: hold a key (or the HUD button), say what you want, and an LLM runs real bash
+commands on your laptop while a small overlay shows what's happening. Replies are spoken back
+with local TTS. All audio, STT and TTS are on-device; only the LLM step may use the network
+(Anthropic backend) — the Ollama backend is 100% offline.
+
+## Pipeline
+
+```
+PTT (Super+V keybind -> SIGUSR1, or hold the HUD button)
+  └─▶ parec captures mic ─▶ energy-VAD trims the utterance
+      └─▶ faster-whisper (local STT) ─▶ LLM agent with a bash tool
+                                          (anthropic API or local ollama — switchable)
+          └─▶ safety gate (hard denylist) ─▶ run command ─▶ log everything
+              └─▶ Piper TTS reply ─▶ paplay
+              └─▶ HUD: state / transcript / last command + output
+```
+
+## Install
+
+```sh
+./install.sh                 # pacman deps, venv, models, keybind, systemd unit
+systemctl --user start vassist
+```
+
+Set your cloud key (optional) in `~/.config/vassist/env`:
+
+```
+ANTHROPIC_API_KEY=sk-ant-...
+```
+
+## Use
+
+- **Super+V** toggles talk on/off (GNOME custom keybind; press once to start, again to stop).
+  Or hold the **HOLD TO TALK** button on the overlay (bottom-right corner).
+- The HUD's dropdown switches the LLM backend live: `anthropic` or `ollama`.
+- Test without audio: `python -m vassist.daemon --once "what's using the most disk space?" --speak`
+- Piece tests: `python -m vassist.stt --mic-test`, `python -m vassist.tts "hi"`
+
+## Safety model
+
+YOLO by design: it will run almost anything you ask — installs, `sudo`, git, reboots. The one
+thing the voice path refuses outright is the hard denylist in `vassist/gate.py` (fork bombs,
+`rm -rf /`, `dd`/`mkfs` onto disks, wiping block devices, recursive `chmod`/`chown` on `/`, ...)
+plus a heuristic that blocks piping secrets (`.ssh`, `.env`, keys) into network tools. Everything
+it runs is logged to `~/.local/share/vassist/logs/YYYY-MM-DD.jsonl`.
+
+## Config
+
+`config.yaml` holds defaults; override in `config.local.yaml` (gitignored), or env vars
+`ANTHROPIC_API_KEY`, `VASSIST_BACKEND=anthropic|ollama`.
+
+## Layout
+
+```
+vassist/
+  audio.py    parec capture + energy VAD + paplay playback
+  stt.py      faster-whisper
+  tts.py      Piper
+  llm.py      anthropic / ollama backends, bash tool
+  agent.py    tool-use loop + bash runner + jsonl logging
+  gate.py     hard denylist + exfil heuristic
+  hud.py      PyQt6 overlay
+  daemon.py   PTT triggers (SIGUSR1 / HUD), state machine
+```
