@@ -2,7 +2,8 @@
 # (config.local.yaml is gitignored). API keys come from env vars, never files.
 
 llm:
-  backend: anthropic          # anthropic | ollama  (switchable at runtime from the HUD)
+  backend: auto               # auto | anthropic | ollama (switchable at runtime from the HUD;
+                              # auto = anthropic if ANTHROPIC_API_KEY is set, else local ollama)
   anthropic:
     model: claude-sonnet-5
     max_tokens: 4096

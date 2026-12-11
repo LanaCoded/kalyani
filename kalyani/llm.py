@@ -180,6 +180,8 @@ class OllamaBackend:
 
 def make_backend(cfg: dict):
     backend = cfg["llm"]["backend"]
+    if backend == "auto":
+        backend = "anthropic" if cfg["llm"]["anthropic"]["api_key"] else "ollama"
     if backend == "ollama":
         return OllamaBackend(cfg)
     if backend == "anthropic":

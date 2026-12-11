@@ -79,7 +79,8 @@ PTT (keybind → SIGUSR1, or HUD hold-button)
 
 - Local ollama models sometimes emit the tool call as JSON text — `llm._extract_tool_call` parses that fallback
 - Default local model: `qwen2.5-coder:7b` (pulled). 17GB models like `sia:latest` work but are slow on CPU
-- To use the Anthropic backend: put `ANTHROPIC_API_KEY=...` in `~/.config/kalyani/env` (chmod 600), flip HUD dropdown or `KALYANI_BACKEND=anthropic`
+- To use the Anthropic backend: put `ANTHROPIC_API_KEY=...` in `~/.config/kalyani/env` (chmod 600), flip HUD dropdown or `KALYANI_BACKEND=anthropic`. Default `llm.backend: auto` = anthropic if key set, else local ollama
+- Repo is PUBLIC: https://github.com/LanaCoded/kalyani — anyone installs via `git clone` + `./install.sh` (idempotent; installs ollama + pulls model, models, Super+V keybind, systemd unit, starts service). User guide: `HOWTO.md`. License: MIT (`LICENSE`)
 - Start the daemon: `systemctl --user start kalyani` (already enabled for login). Logs: `journalctl --user -u kalyani -f`, session log `~/.local/share/kalyani/logs/`
 
 ## Useful Commands

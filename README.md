@@ -1,5 +1,7 @@
 # kalyani
 
+> 📖 **New here? Start with [HOWTO.md](HOWTO.md)** — install in 3 commands, then press Super+V and talk.
+
 A local push-to-talk voice assistant for Arch Linux + GNOME that can actually **do things** in
 your terminal: hold a key (or the HUD button), say what you want, and an LLM runs real bash
 commands on your laptop while a small overlay shows what's happening. Replies are spoken back
@@ -20,10 +22,16 @@ PTT (Super+V keybind -> SIGUSR1, or hold the HUD button)
 
 ## Install
 
+📖 Full guide for new users: **[HOWTO.md](HOWTO.md)**
+
 ```sh
-./install.sh                 # pacman deps, venv, models, keybind, systemd unit
-systemctl --user start kalyani
+git clone https://github.com/LanaCoded/kalyani.git ~/kalyani
+cd ~/kalyani
+./install.sh                 # one-time: system deps, venv, AI models, Super+V keybind, service
 ```
+
+The service is enabled at login and started by the installer; run it by hand with
+`systemctl --user start kalyani`.
 
 Set your cloud key (optional) in `~/.config/kalyani/env`:
 

@@ -1,0 +1,112 @@
+# How to use kalyani
+
+kalyani is a **push-to-talk voice assistant for your Arch Linux laptop**. Press a key, say what
+you want, and it runs real terminal commands for you and speaks the answer back. Everything
+(audio, speech-to-text, text-to-speech) runs locally on your machine; only the LLM step can touch
+the network, and only if you configure the cloud backend.
+
+```
+you press Super+V  →  kalyani records while you talk  →  transcribes locally (whisper)
+  →  an LLM decides what to run  →  it runs the command (safety-gated)  →  speaks the reply (piper)
+  →  a small overlay (bottom-right) shows what it heard and did
+```
+
+## Requirements
+
+- Arch Linux with **GNOME** (the Super+V keybind is GNOME-specific; on other desktops use the
+  HUD hold button or bind `kalyani-ptt.sh` yourself)
+- A microphone and speakers (PipeWire, the Arch default)
+- ~6 GB free disk (AI models), any modern CPU (a GPU speeds up the local LLM a lot)
+- sudo (asked once, for system packages)
+
+## Install (3 commands)
+
+```sh
+git clone https://github.com/LanaCoded/kalyani.git ~/kalyani
+cd ~/kalyani
+./install.sh
+```
+
+`install.sh` is idempotent — run it again any time to update. It installs system packages
+(pipewire, ollama, uv, ...), creates a Python venv, downloads the AI models (whisper + piper
+voice + a local LLM), binds **Super+V**, and starts the `kalyani` systemd user service.
+
+## Use it
+
+1. **Super+V** — start talking. Press **Super+V** again (or release) — kalyani acts.
+   A small overlay appears bottom-right showing: state → what you said → the command it ran →
+   the reply (which it also speaks aloud).
+2. Or click-and-**hold the "HOLD TO TALK" button** on the overlay.
+3. Try things like:
+   - "what's using the most disk space?"
+   - "is my battery above 50 percent?"
+   - "open firefox and search for arch wiki"
+   - "restart bluetooth"
+   - "summarize the last 20 lines of my journal"
+
+Test it without the mic first:
+
+```sh
+.venv/bin/python -m kalyani.daemon --once "list the 3 biggest folders in my home" --speak
+```
+
+## Choose the brain (LLM)
+
+Two backends, switchable live in the HUD dropdown (or via `KALYANI_BACKEND=anthropic|ollama`):
+
+| Backend | Privacy | Setup |
+|---|---|---|
+| `ollama` (local, default fallback) | 100% offline | nothing — `install.sh` pulls `qwen2.5-coder:7b` and starts the ollama service |
+| `anthropic` (cloud, best quality) | only your text leaves the machine | `echo 'ANTHROPIC_API_KEY=sk-ant-...' >> ~/.config/kalyani/env && chmod 600 ~/.config/kalyani/env`, then restart: `systemctl --user restart kalyani` |
+
+Default is `auto` = Anthropic if a key is configured, otherwise local ollama.
+Pick a different local model with `ollama pull <model>` + `KALYANI_OLLAMA_MODEL=<model>`,
+or edit `config.local.yaml` (copy of `config.yaml` — it's gitignored).
+
+On an NVIDIA GPU, `yay -S ollama-cuda` instead of `ollama` makes the local model much faster.
+
+## Safety: what it will and won't run
+
+kalyani runs in **yolo mode**: it will execute almost anything you ask — installs, `sudo`, git,
+reboots. Two protections are always on:
+
+- a **hard denylist** it refuses outright (fork bombs, `rm -rf /`, `dd`/`mkfs`/`shred` onto
+  disks, wiping block devices, recursive `chmod -R` on `/`, ...) — a misheard word can't brick
+  the machine;
+- a **secret-exfiltration heuristic**: piping `~/.ssh`, `.env`, keys, etc. into
+  curl/wget/ssh is refused.
+
+Everything it runs is logged to `~/.local/share/kalyani/logs/YYYY-MM-DD.jsonl`.
+Since it's push-to-talk, the mic is only live while you hold the key.
+
+## Troubleshooting
+
+| Problem | Check |
+|---|---|
+| Nothing happens on Super+V | `systemctl --user status kalyani` · `journalctl --user -u kalyani -f` · keybind: `gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybindings` |
+| It heard nothing | `pactl list sources short` (is your mic the default?) · test: `.venv/bin/python -m kalyani.stt --mic-test --seconds 5` |
+| No voice out | `pactl list sinks short` · test: `.venv/bin/python -m kalyani.tts "hello"` |
+| Local LLM slow / not answering | `ollama list` (model pulled?) · `sudo systemctl status ollama` |
+| HUD missing | it needs a graphical session; headless: run with `--no-hud` |
+| Weird transcriptions | room noise — raise `audio.vad_silence_ms` or move the mic; try `stt.model: medium` in `config.local.yaml` |
+
+Re-run `./install.sh` after pulling updates — it's safe and idempotent.
+
+## Uninstall
+
+```sh
+systemctl --user disable --now kalyani
+rm -rf ~/kalyani ~/.config/systemd/user/kalyani.service ~/.config/kalyani ~/.local/share/kalyani
+gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings "[]"
+```
+
+## Config reference
+
+Defaults in `config.yaml`; override in `config.local.yaml`. Key knobs: `llm.backend`
+(`auto`/`anthropic`/`ollama`), `llm.anthropic.model`, `llm.ollama.model`, `stt.model`
+(`tiny`/`base`/`small`/`medium`...), `tts.voice`, `audio.vad_silence_ms` / `max_utterance_s`,
+`safety.extra_denylist` (extra regexes to refuse), `hud.width/height`.
+
+Source layout: `kalyani/audio.py` (mic/VAD/playback) · `stt.py` · `tts.py` · `llm.py` (backends +
+bash tool) · `agent.py` (tool loop + logging) · `gate.py` (denylist) · `hud.py` (overlay) ·
+`daemon.py` (PTT + state machine).

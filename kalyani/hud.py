@@ -73,7 +73,7 @@ class HUD(QMainWindow):
         self.talk_btn.released.connect(on_ptt_end)
         buttons.addWidget(self.talk_btn, stretch=1)
         self.backend = QComboBox()
-        self.backend.addItems(["anthropic", "ollama"])
+        self.backend.addItems(["auto", "anthropic", "ollama"])
         self.backend.setCurrentText(cfg["llm"]["backend"])
         self.backend.currentTextChanged.connect(on_backend)
         buttons.addWidget(self.backend)

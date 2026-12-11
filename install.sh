@@ -1,15 +1,18 @@
 #!/bin/sh
-# kalyani installer (idempotent). Run from the repo root: ./install.sh
+# kalyani installer — idempotent, safe to re-run. From a fresh clone: ./install.sh
+# Requires: Arch Linux, a mic + speakers, sudo (asked once for system packages).
 set -e
 cd "$(dirname "$0")"
 REPO="$(pwd)"
 DATA="$HOME/.local/share/kalyani"
 
-echo "==> system packages"
-if command -v sudo >/dev/null; then
-    sudo pacman -S --needed --noconfirm pipewire pipewire-pulse pipewire-alsa \
-        espeak-ng python-pip git base-devel curl uv >/dev/null
-fi
+echo "==> system packages (sudo)"
+sudo pacman -S --needed --noconfirm pipewire pipewire-pulse pipewire-alsa \
+    espeak-ng git curl uv ollama
+
+echo "==> ollama (local LLM server)"
+sudo systemctl enable --now ollama.service 2>/dev/null || true
+ollama list 2>/dev/null | grep -q qwen2.5-coder:7b || ollama pull qwen2.5-coder:7b
 
 echo "==> python venv + deps"
 if [ ! -x .venv/bin/python ]; then
@@ -17,7 +20,7 @@ if [ ! -x .venv/bin/python ]; then
 fi
 uv pip install --python .venv/bin/python -r requirements.txt
 
-echo "==> models"
+echo "==> AI models (whisper STT + piper TTS voice)"
 mkdir -p "$DATA/models/piper"
 if [ ! -s "$DATA/models/piper/en_US-lessac-medium.onnx" ]; then
     curl -sL --retry 3 -o "$DATA/models/piper/en_US-lessac-medium.onnx" \
@@ -27,23 +30,35 @@ if [ ! -s "$DATA/models/piper/en_US-lessac-medium.onnx" ]; then
 fi
 .venv/bin/python -c "from faster_whisper import WhisperModel; WhisperModel('small.en', device='cpu', compute_type='int8')"
 
-echo "==> push-to-talk keybind (GNOME): Super+V toggles talk"
+echo "==> push-to-talk keybind: Super+V (GNOME)"
 chmod +x kalyani-ptt.sh
-KB=/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/kalyani/
-gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings "['$KB']"
-gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:$KB" name 'kalyani talk'
-gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:$KB" binding '<Super>v'
-gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:$KB" command "$REPO/kalyani-ptt.sh"
+if [ "${XDG_CURRENT_DESKTOP:-}" = "GNOME" ] || command -v gsettings >/dev/null; then
+    KB=/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/kalyani/
+    gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings "['$KB']"
+    gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:$KB" name 'kalyani talk'
+    gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:$KB" binding '<Super>v'
+    gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:$KB" command "$REPO/kalyani-ptt.sh"
+    echo "    bound Super+V -> $REPO/kalyani-ptt.sh"
+else
+    echo "    not GNOME: bind '$REPO/kalyani-ptt.sh' to a key in your WM, or use the HUD hold button"
+fi
 
 echo "==> systemd user service"
-mkdir -p "$HOME/.config/systemd/user"
+mkdir -p "$HOME/.config/systemd/user" "$HOME/.config/kalyani"
 cp kalyani.service "$HOME/.config/systemd/user/kalyani.service"
 sed -i "s|/home/j/kalyaani|$REPO|g" "$HOME/.config/systemd/user/kalyani.service"
-mkdir -p "$HOME/.config/kalyani"
-[ -f "$HOME/.config/kalyani/env" ] || echo '# ANTHROPIC_API_KEY=sk-ant-...' > "$HOME/.config/kalyani/env"
+if [ ! -f "$HOME/.config/kalyani/env" ]; then
+    echo '# ANTHROPIC_API_KEY=sk-ant-...   (optional: enables the cloud backend)' > "$HOME/.config/kalyani/env"
+fi
 chmod 600 "$HOME/.config/kalyani/env" 2>/dev/null || true
 systemctl --user daemon-reload
 systemctl --user enable kalyani.service
+systemctl --user restart kalyani.service
 
-echo "==> done. Start now with: systemctl --user start kalyani"
-echo "    Logs: journalctl --user -u kalyani -f  |  session log: $DATA/logs/"
+echo
+echo "==> kalyani installed and running"
+echo "    Talk: press Super+V, speak, press Super+V again (or hold the HUD button)"
+echo "    HUD: bottom-right overlay (state / what you said / last command / reply)"
+echo "    Test without mic: .venv/bin/python -m kalyani.daemon --once \"list the 3 biggest folders in my home\" --speak"
+echo "    Logs: journalctl --user -u kalyani -f   |   session log: $DATA/logs/"
+echo "    Full guide: $REPO/HOWTO.md"
