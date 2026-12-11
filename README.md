@@ -1,4 +1,4 @@
-# vassist
+# kalyani
 
 A local push-to-talk voice assistant for Arch Linux + GNOME that can actually **do things** in
 your terminal: hold a key (or the HUD button), say what you want, and an LLM runs real bash
@@ -22,10 +22,10 @@ PTT (Super+V keybind -> SIGUSR1, or hold the HUD button)
 
 ```sh
 ./install.sh                 # pacman deps, venv, models, keybind, systemd unit
-systemctl --user start vassist
+systemctl --user start kalyani
 ```
 
-Set your cloud key (optional) in `~/.config/vassist/env`:
+Set your cloud key (optional) in `~/.config/kalyani/env`:
 
 ```
 ANTHROPIC_API_KEY=sk-ant-...
@@ -36,26 +36,26 @@ ANTHROPIC_API_KEY=sk-ant-...
 - **Super+V** toggles talk on/off (GNOME custom keybind; press once to start, again to stop).
   Or hold the **HOLD TO TALK** button on the overlay (bottom-right corner).
 - The HUD's dropdown switches the LLM backend live: `anthropic` or `ollama`.
-- Test without audio: `python -m vassist.daemon --once "what's using the most disk space?" --speak`
-- Piece tests: `python -m vassist.stt --mic-test`, `python -m vassist.tts "hi"`
+- Test without audio: `python -m kalyani.daemon --once "what's using the most disk space?" --speak`
+- Piece tests: `python -m kalyani.stt --mic-test`, `python -m kalyani.tts "hi"`
 
 ## Safety model
 
 YOLO by design: it will run almost anything you ask — installs, `sudo`, git, reboots. The one
-thing the voice path refuses outright is the hard denylist in `vassist/gate.py` (fork bombs,
+thing the voice path refuses outright is the hard denylist in `kalyani/gate.py` (fork bombs,
 `rm -rf /`, `dd`/`mkfs` onto disks, wiping block devices, recursive `chmod`/`chown` on `/`, ...)
 plus a heuristic that blocks piping secrets (`.ssh`, `.env`, keys) into network tools. Everything
-it runs is logged to `~/.local/share/vassist/logs/YYYY-MM-DD.jsonl`.
+it runs is logged to `~/.local/share/kalyani/logs/YYYY-MM-DD.jsonl`.
 
 ## Config
 
 `config.yaml` holds defaults; override in `config.local.yaml` (gitignored), or env vars
-`ANTHROPIC_API_KEY`, `VASSIST_BACKEND=anthropic|ollama`.
+`ANTHROPIC_API_KEY`, `KALYANI_BACKEND=anthropic|ollama`.
 
 ## Layout
 
 ```
-vassist/
+kalyani/
   audio.py    parec capture + energy VAD + paplay playback
   stt.py      faster-whisper
   tts.py      Piper

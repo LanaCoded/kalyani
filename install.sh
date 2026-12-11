@@ -1,9 +1,9 @@
 #!/bin/sh
-# vassist installer (idempotent). Run from the repo root: ./install.sh
+# kalyani installer (idempotent). Run from the repo root: ./install.sh
 set -e
 cd "$(dirname "$0")"
 REPO="$(pwd)"
-DATA="$HOME/.local/share/vassist"
+DATA="$HOME/.local/share/kalyani"
 
 echo "==> system packages"
 if command -v sudo >/dev/null; then
@@ -28,22 +28,22 @@ fi
 .venv/bin/python -c "from faster_whisper import WhisperModel; WhisperModel('small.en', device='cpu', compute_type='int8')"
 
 echo "==> push-to-talk keybind (GNOME): Super+V toggles talk"
-chmod +x vassist-ptt.sh
-KB=/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/vassist/
+chmod +x kalyani-ptt.sh
+KB=/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/kalyani/
 gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings "['$KB']"
-gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:$KB" name 'vassist talk'
+gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:$KB" name 'kalyani talk'
 gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:$KB" binding '<Super>v'
-gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:$KB" command "$REPO/vassist-ptt.sh"
+gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:$KB" command "$REPO/kalyani-ptt.sh"
 
 echo "==> systemd user service"
 mkdir -p "$HOME/.config/systemd/user"
-cp vassist.service "$HOME/.config/systemd/user/vassist.service"
-sed -i "s|/home/j/kalyaani|$REPO|g" "$HOME/.config/systemd/user/vassist.service"
-mkdir -p "$HOME/.config/vassist"
-[ -f "$HOME/.config/vassist/env" ] || echo '# ANTHROPIC_API_KEY=sk-ant-...' > "$HOME/.config/vassist/env"
-chmod 600 "$HOME/.config/vassist/env" 2>/dev/null || true
+cp kalyani.service "$HOME/.config/systemd/user/kalyani.service"
+sed -i "s|/home/j/kalyaani|$REPO|g" "$HOME/.config/systemd/user/kalyani.service"
+mkdir -p "$HOME/.config/kalyani"
+[ -f "$HOME/.config/kalyani/env" ] || echo '# ANTHROPIC_API_KEY=sk-ant-...' > "$HOME/.config/kalyani/env"
+chmod 600 "$HOME/.config/kalyani/env" 2>/dev/null || true
 systemctl --user daemon-reload
-systemctl --user enable vassist.service
+systemctl --user enable kalyani.service
 
-echo "==> done. Start now with: systemctl --user start vassist"
-echo "    Logs: journalctl --user -u vassist -f  |  session log: $DATA/logs/"
+echo "==> done. Start now with: systemctl --user start kalyani"
+echo "    Logs: journalctl --user -u kalyani -f  |  session log: $DATA/logs/"

@@ -38,7 +38,7 @@ def load_config() -> dict:
             _deep_update(cfg, yaml.safe_load(f) or {})
     # env always wins for secrets / quick switches
     cfg["llm"]["anthropic"]["api_key"] = os.environ.get("ANTHROPIC_API_KEY", "")
-    cfg["llm"]["backend"] = os.environ.get("VASSIST_BACKEND", cfg["llm"]["backend"])
-    cfg["llm"]["ollama"]["model"] = os.environ.get("VASSIST_OLLAMA_MODEL",
+    cfg["llm"]["backend"] = os.environ.get("KALYANI_BACKEND", cfg["llm"]["backend"])
+    cfg["llm"]["ollama"]["model"] = os.environ.get("KALYANI_OLLAMA_MODEL",
                                                    cfg["llm"]["ollama"]["model"])
     return _expand(cfg)

@@ -1,17 +1,17 @@
 [Unit]
-Description=vassist voice assistant (push-to-talk terminal agent)
+Description=kalyani voice assistant (push-to-talk terminal agent)
 After=pipewire.service pipewire-pulse.service graphical-session.target
 
 [Service]
 Type=simple
 WorkingDirectory=/home/j/kalyaani
-ExecStart=/home/j/kalyaani/.venv/bin/python -m vassist.daemon
+ExecStart=/home/j/kalyaani/.venv/bin/python -m kalyani.daemon
 Restart=always
 RestartSec=3
 Environment=PYTHONUNBUFFERED=1
-# Put secrets in ~/.config/vassist/env (chmod 600), e.g.:
+# Put secrets in ~/.config/kalyani/env (chmod 600), e.g.:
 #   ANTHROPIC_API_KEY=sk-ant-...
-EnvironmentFile=%h/.config/vassist/env
+EnvironmentFile=%h/.config/kalyani/env
 
 [Install]
 WantedBy=default.target

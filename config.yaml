@@ -1,4 +1,4 @@
-# vassist default config. Copy to config.local.yaml for your overrides
+# kalyani default config. Copy to config.local.yaml for your overrides
 # (config.local.yaml is gitignored). API keys come from env vars, never files.
 
 llm:
@@ -25,12 +25,12 @@ stt:
 
 tts:
   voice: en_US-lessac-medium
-  models_dir: ~/.local/share/vassist/models/piper
+  models_dir: ~/.local/share/kalyani/models/piper
 
 paths:
-  models_dir: ~/.local/share/vassist/models
-  log_dir: ~/.local/share/vassist/logs
-  pid_file: ~/.local/share/vassist/vassist.pid
+  models_dir: ~/.local/share/kalyani/models
+  log_dir: ~/.local/share/kalyani/logs
+  pid_file: ~/.local/share/kalyani/kalyani.pid
 
 safety:
   mode: yolo                  # yolo: run everything except the hard denylist (always enforced)

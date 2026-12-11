@@ -42,7 +42,7 @@ def transcribe(audio_int16: np.ndarray, sr: int = SAMPLE_RATE, cfg: dict | None 
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="vassist STT test")
+    parser = argparse.ArgumentParser(description="kalyani STT test")
     parser.add_argument("--mic-test", action="store_true", help="record 5s from mic and transcribe")
     parser.add_argument("--seconds", type=float, default=5.0)
     parser.add_argument("--save", help="save the recording to this wav file")

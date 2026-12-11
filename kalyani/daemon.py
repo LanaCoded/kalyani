@@ -1,12 +1,12 @@
-"""vassist daemon.
+"""kalyani daemon.
 
 Push-to-talk (GNOME keybind -> SIGUSR1, or hold the HUD button) -> record from
 mic -> local STT -> LLM agent runs gated bash commands -> local TTS reply,
 with the HUD showing what's happening.
 
 CLI modes for testing without audio:
-  python -m vassist.daemon --once "list the files in my home directory" --speak
-  python -m vassist.daemon --no-hud          # run headless
+  python -m kalyani.daemon --once "list the files in my home directory" --speak
+  python -m kalyani.daemon --no-hud          # run headless
 """
 from __future__ import annotations
 
@@ -137,7 +137,7 @@ class Daemon:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="vassist daemon")
+    parser = argparse.ArgumentParser(description="kalyani daemon")
     parser.add_argument("--once", help="run a single text request and exit")
     parser.add_argument("--speak", action="store_true", help="speak the reply (with --once)")
     parser.add_argument("--no-hud", action="store_true", help="run without the overlay")

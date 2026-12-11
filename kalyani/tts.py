@@ -41,7 +41,7 @@ def speak(text: str, cfg: dict | None = None) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="vassist TTS test")
+    parser = argparse.ArgumentParser(description="kalyani TTS test")
     parser.add_argument("text", help="text to speak")
     parser.add_argument("--no-play", action="store_true", help="synthesize only, don't play")
     args = parser.parse_args()
