@@ -40,5 +40,4 @@ safety:
 
 hud:
   enabled: true
-  width: 440
-  height: 260
+  size: 260       # crystal-ball diameter in px (the glow adds a ~90px margin around it)

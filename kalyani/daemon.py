@@ -36,7 +36,8 @@ class Daemon:
             self.app = QApplication(sys.argv)
             self.hud = HUD(cfg, on_ptt_start=self._ptt_pressed,
                            on_ptt_end=self.ptt.clear,
-                           on_backend=self._set_backend)
+                           on_backend=self._set_backend,
+                           on_quit=self.app.quit)
             self.hud.show()
 
     # ---- triggers -----------------------------------------------------
