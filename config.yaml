@@ -11,6 +11,10 @@ llm:
   ollama:
     base_url: http://localhost:11434
     model: qwen2.5-coder:7b   # fully local; pull with: ollama pull qwen2.5-coder:7b
+  groq:                     # fast cloud OSS models via OpenAI-compatible API
+    base_url: https://api.groq.com/openai/v1
+    model: openai/gpt-oss-20b   # override with $GROQ_MODEL
+    api_key: ""                 # from $GROQ_API_KEY
   max_steps: 10               # max bash tool calls per request
   history_turns: 4            # past exchanges the LLM remembers (follow-ups work)
 
@@ -45,5 +49,7 @@ safety:
   extra_denylist: []
 
 hud:
-  enabled: true
-  size: 260       # crystal-ball diameter in px (the glow adds a ~90px margin around it)
+  mode: orb         # orb = web crystal ball at http://127.0.0.1:8765 (default) | qt = PyQt ball | none
+  port: 8765
+  open_browser: true
+  size: 260         # qt-mode ball diameter in px

@@ -57,6 +57,20 @@ _TOOL_OLLAMA = {
     },
 }
 
+# same tool in OpenAI chat-completions format (used by the Groq backend)
+_TOOL_OPENAI = {
+    "type": "function",
+    "function": {
+        "name": "bash",
+        "description": BASH_TOOL_DESCRIPTION,
+        "parameters": {
+            "type": "object",
+            "properties": {"command": {"type": "string", "description": "The bash command to run"}},
+            "required": ["command"],
+        },
+    },
+}
+
 
 def _to_anthropic(messages: list[dict]) -> list[dict]:
     out = []
@@ -178,10 +192,72 @@ class OllamaBackend:
         return msg
 
 
+def _to_openai(messages: list[dict]) -> list[dict]:
+    out = [{"role": "system", "content": SYSTEM_PROMPT}]
+    for m in messages:
+        if m["role"] == "tool":
+            out.append({"role": "tool", "tool_call_id": m["tool_call_id"],
+                        "content": m["content"]})
+        elif m["role"] == "assistant" and m.get("tool_calls"):
+            out.append({
+                "role": "assistant",
+                "content": m.get("content") or "",
+                "tool_calls": [
+                    {"id": tc["id"], "type": "function",
+                     "function": {"name": tc["name"],
+                                  "arguments": json.dumps(tc["arguments"])}}
+                    for tc in m["tool_calls"]
+                ],
+            })
+        else:
+            out.append({"role": m["role"], "content": m.get("content", "")})
+    return out
+
+
+class GroqBackend:
+    """Groq's OpenAI-compatible API (fast hosted OSS models)."""
+    name = "groq"
+
+    def __init__(self, cfg: dict):
+        from openai import OpenAI
+        g = cfg["llm"]["groq"]
+        if not g["api_key"]:
+            raise RuntimeError("GROQ_API_KEY is not set")
+        self.client = OpenAI(api_key=g["api_key"], base_url=g["base_url"])
+        self.model = g["model"]
+
+    def chat(self, messages: list[dict]) -> dict:
+        resp = self.client.chat.completions.create(
+            model=self.model, messages=_to_openai(messages), tools=[_TOOL_OPENAI])
+        m = resp.choices[0].message
+        content = m.content or ""
+        msg = {"role": "assistant", "content": content}
+        if m.tool_calls:
+            msg["tool_calls"] = [
+                {"id": tc.id, "name": tc.function.name,
+                 "arguments": json.loads(tc.function.arguments)}
+                for tc in m.tool_calls
+            ]
+        else:
+            extracted = _extract_tool_call(content)
+            if extracted is not None:
+                msg["tool_calls"] = [extracted]
+                msg["content"] = re.sub(r"\{.*\}", "", content, flags=re.DOTALL).strip()
+        return msg
+
+
 def make_backend(cfg: dict):
     backend = cfg["llm"]["backend"]
     if backend == "auto":
-        backend = "anthropic" if cfg["llm"]["anthropic"]["api_key"] else "ollama"
+        # prefer groq when its key is set, then anthropic, then local ollama
+        if cfg["llm"].get("groq", {}).get("api_key"):
+            backend = "groq"
+        elif cfg["llm"]["anthropic"]["api_key"]:
+            backend = "anthropic"
+        else:
+            backend = "ollama"
+    if backend == "groq":
+        return GroqBackend(cfg)
     if backend == "ollama":
         return OllamaBackend(cfg)
     if backend == "anthropic":

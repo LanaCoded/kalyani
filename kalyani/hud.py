@@ -140,7 +140,7 @@ class HUD(QMainWindow):
 
     def contextMenuEvent(self, event) -> None:
         menu = QMenu(self)
-        for name in ("auto", "anthropic", "ollama"):
+        for name in ("auto", "groq", "anthropic", "ollama"):
             act = menu.addAction(f"backend: {name}")
             act.setCheckable(True)
             act.setChecked(name == self._backend_current)

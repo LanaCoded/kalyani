@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import os
 import signal
+import subprocess
 import sys
 import threading
 import time
@@ -28,17 +29,19 @@ from .config import load_config
 
 
 class Daemon:
-    def __init__(self, cfg: dict, use_hud: bool = True):
+    def __init__(self, cfg: dict, mode: str = "orb"):
         self.cfg = cfg
+        self.mode = mode                    # orb | qt | none
         self.ptt = threading.Event()        # mic is "held" while set
         self.kick = threading.Event()       # a new utterance was triggered
         self._interrupt = threading.Event() # barge-in: abort current reply
         self._busy = False
         self._lock = threading.Lock()
         self.conv: list[dict] = []          # conversation memory (normalized messages)
+        self.orb_server = None
         self.app = None
         self.hud = None
-        if use_hud:
+        if mode == "qt":
             from PyQt6.QtWidgets import QApplication
             from .hud import HUD
             self.app = QApplication(sys.argv)
@@ -77,8 +80,10 @@ class Daemon:
     def _set_backend(self, name: str) -> None:
         self.cfg["llm"]["backend"] = name
 
-    # ---- HUD emissions (thread-safe via Qt signals) --------------------
+    # ---- HUD emissions (SSE broadcast for orb mode, Qt signals for qt) -
     def _emit(self, attr: str, value: str) -> None:
+        if self.orb_server is not None:
+            self.orb_server.broadcast({"type": attr, "data": value})
         if self.hud is not None:
             getattr(self.hud.sig, attr).emit(value)
 
@@ -163,6 +168,20 @@ class Daemon:
 
         worker = threading.Thread(target=self._work_loop, daemon=True)
         worker.start()
+        if self.mode == "orb":
+            from .orb_server import OrbServer
+            h = self.cfg["hud"]
+            self.orb_server = OrbServer(
+                "127.0.0.1", int(h.get("port", 8765)),
+                on_ptt_start=self._ptt_pressed, on_ptt_stop=self.ptt.clear,
+                on_backend=self._set_backend,
+                on_get_backend=lambda: self.cfg["llm"]["backend"])
+            self.orb_server.start()
+            print(f"[kalyani] orb HUD at {self.orb_server.url()}", flush=True)
+            if h.get("open_browser") and (os.environ.get("DISPLAY")
+                                          or os.environ.get("WAYLAND_DISPLAY")):
+                subprocess.Popen(["xdg-open", self.orb_server.url()],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         if self.app is not None:
             from PyQt6.QtCore import QTimer
             # Qt's native event loop doesn't run Python signal handlers until it
@@ -195,7 +214,8 @@ def main() -> None:
             tts.speak(reply, cfg)
         return
 
-    Daemon(cfg, use_hud=not args.no_hud).run()
+    mode = "none" if args.no_hud else cfg["hud"].get("mode", "orb")
+    Daemon(cfg, mode=mode).run()
 
 
 if __name__ == "__main__":

@@ -78,7 +78,18 @@ def run_request(transcript: str, cfg: dict | None = None, on_step=None,
         if should_interrupt is not None and should_interrupt():
             interrupted = True
             break
-        msg = backend.chat(messages)
+        try:
+            msg = backend.chat(messages)
+        except Exception as exc:
+            if backend.name in ("groq", "anthropic"):
+                # cloud backend unreachable / rate-limited -> fall back to local ollama
+                log.write({"kind": "fallback", "from": backend.name,
+                           "error": str(exc)[:300]})
+                from .llm import OllamaBackend
+                backend = OllamaBackend(cfg)
+                msg = backend.chat(messages)
+            else:
+                raise
         messages.append(msg)
         calls = msg.get("tool_calls") or []
         if not calls:
