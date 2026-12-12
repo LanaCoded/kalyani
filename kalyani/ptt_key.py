@@ -11,7 +11,7 @@ from __future__ import annotations
 import threading
 
 
-def start_keyboard_watcher(keys: tuple[str, ...] = ("KEY_LEFTMETA", "KEY_V"),
+def start_keyboard_watcher(keys: tuple[str, ...] = ("KEY_LEFTMETA", "KEY_Z"),
                            on_press=None, on_release=None) -> None:
     import evdev
     from evdev import InputDevice, ecodes

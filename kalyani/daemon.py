@@ -1,6 +1,6 @@
 """kalyani daemon.
 
-Push-to-talk (hold Super+V via evdev, or toggle Super+V via the GNOME keybind,
+Push-to-talk (hold Super+Z via evdev, or toggle Super+Z via the GNOME keybind,
 or hold the crystal ball) -> record from mic -> local STT -> LLM agent runs
 gated bash commands -> streamed local TTS reply, with the HUD showing state.
 
@@ -101,6 +101,8 @@ class Daemon:
                     vad_silence_ms=self.cfg["audio"]["vad_silence_ms"],
                     max_s=self.cfg["audio"]["max_utterance_s"],
                     min_s=self.cfg["audio"]["min_utterance_s"],
+                    on_chunk=lambda rms: self._emit(
+                        "energy", f"{min(1.0, rms / 6000.0):.3f}"),
                 )
                 if len(pcm) == 0:
                     self._emit("state", "idle")
@@ -160,11 +162,11 @@ class Daemon:
             try:
                 from .ptt_key import start_keyboard_watcher
                 start_keyboard_watcher(
-                    tuple(ptt_cfg.get("keys", ["KEY_LEFTMETA", "KEY_V"])),
+                    tuple(ptt_cfg.get("keys", ["KEY_LEFTMETA", "KEY_Z"])),
                     on_press=self._ptt_pressed, on_release=self.ptt.clear)
             except Exception as exc:
                 print(f"[kalyani] keyboard PTT unavailable ({exc}); "
-                      "the Super+V keybind still works", flush=True)
+                      "the Super+Z keybind still works", flush=True)
 
         worker = threading.Thread(target=self._work_loop, daemon=True)
         worker.start()

@@ -1,6 +1,6 @@
 # kalyani
 
-> 📖 **New here? Start with [HOWTO.md](HOWTO.md)** — install in 3 commands, then press Super+V and talk.
+> 📖 **New here? Start with [HOWTO.md](HOWTO.md)** — install in 3 commands, then press Super+Z and talk.
 
 A local push-to-talk voice assistant for Arch Linux + GNOME that can actually **do things** in
 your terminal: hold a key (or the HUD button), say what you want, and an LLM runs real bash
@@ -11,7 +11,7 @@ with local TTS. All audio, STT and TTS are on-device; only the LLM step may use 
 ## Pipeline
 
 ```
-PTT (Super+V keybind -> SIGUSR1, or hold the HUD button)
+PTT (Super+Z keybind -> SIGUSR1, or hold the HUD button)
   └─▶ parec captures mic ─▶ energy-VAD trims the utterance
       └─▶ faster-whisper (local STT) ─▶ LLM agent with a bash tool
                                           (anthropic API or local ollama — switchable)
@@ -27,7 +27,7 @@ PTT (Super+V keybind -> SIGUSR1, or hold the HUD button)
 ```sh
 git clone https://github.com/LanaCoded/kalyani.git ~/kalyani
 cd ~/kalyani
-./install.sh                 # one-time: system deps, venv, AI models, Super+V keybind, service
+./install.sh                 # one-time: system deps, venv, AI models, Super+Z keybind, service
 ```
 
 The service is enabled at login and started by the installer; run it by hand with
@@ -41,7 +41,7 @@ ANTHROPIC_API_KEY=sk-ant-...
 
 ## Use
 
-- **Hold Super+V** to talk, release to go (true hold-to-talk via evdev; tap toggles if the
+- **Hold Super+Z** to talk, release to go (true hold-to-talk via evdev; tap toggles if the
   `input` group isn't active yet). Or press-and-hold the **crystal ball** itself (bottom-right;
   glows faint red, pulses brighter while active). Barge in any time by pressing while it talks.
 - Right-click the ball to switch the LLM backend live (`auto` / `anthropic` / `ollama`) or quit.

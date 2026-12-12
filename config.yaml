@@ -20,8 +20,8 @@ llm:
 
 ptt:
   keyboard: true              # true hold-to-talk via evdev (needs `input` group, relogin);
-                              # the Super+V GNOME keybind (toggle) always works too
-  keys: [KEY_LEFTMETA, KEY_V]
+                              # the Super+Z GNOME keybind (toggle) always works too
+  keys: [KEY_LEFTMETA, KEY_Z]
 
 audio:
   sample_rate: 16000

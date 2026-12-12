@@ -21,11 +21,12 @@ def _chunk_samples(ms: int = CHUNK_MS) -> int:
 
 
 def record(active: threading.Event, vad_silence_ms: int = 1200,
-           max_s: float = 15.0, min_s: float = 0.3) -> np.ndarray:
+           max_s: float = 15.0, min_s: float = 0.3, on_chunk=None) -> np.ndarray:
     """Record 16kHz mono int16 PCM while `active` is set.
 
     Stops when: released after speech was seen, `vad_silence_ms` of silence
     after speech, `max_s` elapsed, or released without any speech.
+    on_chunk(rms): optional callback with each chunk's RMS level (live energy).
     Returns an empty array if nothing worth transcribing was captured.
     """
     proc = subprocess.Popen(
@@ -54,6 +55,8 @@ def record(active: threading.Event, vad_silence_ms: int = 1200,
             x = np.frombuffer(data, dtype=np.int16)
             buf.append(x)
             rms = float(np.sqrt(np.mean(x.astype(np.float64) ** 2))) if len(x) else 0.0
+            if on_chunk is not None:
+                on_chunk(rms)
             if len(buf) <= 10:  # first ~300ms: measure the noise floor
                 noise = max(noise, rms)
             threshold = max(noise * 4.0, _MIN_SPEECH_RMS)

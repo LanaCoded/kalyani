@@ -61,7 +61,7 @@ PTT (keybind → SIGUSR1, or HUD hold-button)
 ## Milestones (all done 2026-12-11)
 
 0. Env setup: pacman deps, venv (uv, py3.12), requirements, models (whisper small.en int8, piper lessac) ✔
-1. PTT plumbing: GNOME keybind **Super+V** → `kalyani-ptt.sh` → SIGUSR1 toggle; HUD hold-button; energy-VAD capture ✔
+1. PTT plumbing: GNOME keybind **Super+Z** → `kalyani-ptt.sh` → SIGUSR1 toggle; HUD hold-button; energy-VAD capture ✔
 2. STT: faster-whisper — round-trip test (piper wav → whisper) transcribed correctly ✔
 3. TTS: Piper `synthesize_wav` → paplay ✔
 4. LLM agent loop: dual backend, bash tool, hard denylist (verified refusing `dd of=/dev/sda` and `rm -rf / --no-preserve-root` through the agent), jsonl logs ✔
@@ -80,9 +80,9 @@ PTT (keybind → SIGUSR1, or HUD hold-button)
 - Local ollama models sometimes emit the tool call as JSON text — `llm._extract_tool_call` parses that fallback
 - Default local model: `qwen2.5-coder:7b` (pulled). 17GB models like `sia:latest` work but are slow on CPU
 - To use the Anthropic backend: put `ANTHROPIC_API_KEY=...` in `~/.config/kalyani/env` (chmod 600), flip HUD dropdown or `KALYANI_BACKEND=anthropic`. Default `llm.backend: auto` = anthropic if key set, else local ollama
-- Repo is PUBLIC: https://github.com/LanaCoded/kalyani — anyone installs via `git clone` + `./install.sh` (idempotent; installs ollama + pulls model, models, Super+V keybind, systemd unit, starts service). User guide: `HOWTO.md`. License: MIT (`LICENSE`)
+- Repo is PUBLIC: https://github.com/LanaCoded/kalyani — anyone installs via `git clone` + `./install.sh` (idempotent; installs ollama + pulls model, models, Super+Z keybind, systemd unit, starts service). User guide: `HOWTO.md`. License: MIT (`LICENSE`)
 - HUD = **crystal ball**: round orb, faint red glow that pulses (state-dependent color/intensity), press-and-hold the ball to talk, right-click for backend/quit menu. Size via `hud.size` in config.yaml
-- v2 daemon (verified 2026-12-12): conversation memory (`llm.history_turns`, shared `conv` trimmed per turn in agent.run_request, returns (reply, steps, interrupted)); barge-in (PTT while busy sets interrupt → agent aborts between steps, paplay killed mid-sentence, worker re-listens); streaming TTS (`tts.speak_stream`, sentence-by-sentence, `audio.play_wav_bytes(wav, interrupt)`); true hold-to-talk via evdev (`kalyani/ptt_key.py`, `ptt.keys`, needs `input` group + relogin — install.sh adds it; SIGUSR1 Super+V toggle remains as fallback)
+- v2 daemon (verified 2026-12-12): conversation memory (`llm.history_turns`, shared `conv` trimmed per turn in agent.run_request, returns (reply, steps, interrupted)); barge-in (PTT while busy sets interrupt → agent aborts between steps, paplay killed mid-sentence, worker re-listens); streaming TTS (`tts.speak_stream`, sentence-by-sentence, `audio.play_wav_bytes(wav, interrupt)`); true hold-to-talk via evdev (`kalyani/ptt_key.py`, `ptt.keys`, needs `input` group + relogin — install.sh adds it; SIGUSR1 Super+Z toggle remains as fallback)
 - Start the daemon: `systemctl --user start kalyani` (already enabled for login). Logs: `journalctl --user -u kalyani -f`, session log `~/.local/share/kalyani/logs/`
 
 ## Useful Commands

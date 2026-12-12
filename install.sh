@@ -9,7 +9,7 @@ DATA="$HOME/.local/share/kalyani"
 echo "==> system packages (sudo)"
 sudo pacman -S --needed --noconfirm pipewire pipewire-pulse pipewire-alsa \
     espeak-ng git curl uv ollama
-# input group enables true hold-to-talk (Super+V) via evdev — relogin to activate
+# input group enables true hold-to-talk (Super+Z) via evdev — relogin to activate
 sudo usermod -aG input "$USER" 2>/dev/null || true
 
 echo "==> ollama (local LLM server)"
@@ -32,15 +32,15 @@ if [ ! -s "$DATA/models/piper/en_US-lessac-medium.onnx" ]; then
 fi
 .venv/bin/python -c "from faster_whisper import WhisperModel; WhisperModel('small.en', device='cpu', compute_type='int8')"
 
-echo "==> push-to-talk keybind: Super+V (GNOME)"
+echo "==> push-to-talk keybind: Super+Z (GNOME)"
 chmod +x kalyani-ptt.sh
 if [ "${XDG_CURRENT_DESKTOP:-}" = "GNOME" ] || command -v gsettings >/dev/null; then
     KB=/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/kalyani/
     gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings "['$KB']"
     gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:$KB" name 'kalyani talk'
-    gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:$KB" binding '<Super>v'
+    gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:$KB" binding '<Super>z'
     gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:$KB" command "$REPO/kalyani-ptt.sh"
-    echo "    bound Super+V -> $REPO/kalyani-ptt.sh"
+    echo "    bound Super+Z -> $REPO/kalyani-ptt.sh"
 else
     echo "    not GNOME: bind '$REPO/kalyani-ptt.sh' to a key in your WM, or use the HUD hold button"
 fi
@@ -59,7 +59,7 @@ systemctl --user restart kalyani.service
 
 echo
 echo "==> kalyani installed and running"
-echo "    Talk: press Super+V, speak, press Super+V again (or hold the HUD button)"
+echo "    Talk: press Super+Z, speak, press Super+Z again (or hold the HUD button)"
 echo "    HUD: bottom-right overlay (state / what you said / last command / reply)"
 echo "    Test without mic: .venv/bin/python -m kalyani.daemon --once \"list the 3 biggest folders in my home\" --speak"
 echo "    Logs: journalctl --user -u kalyani -f   |   session log: $DATA/logs/"

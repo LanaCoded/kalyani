@@ -6,14 +6,14 @@ you want, and it runs real terminal commands for you and speaks the answer back.
 the network, and only if you configure the cloud backend.
 
 ```
-you press Super+V  →  kalyani records while you talk  →  transcribes locally (whisper)
+you press Super+Z  →  kalyani records while you talk  →  transcribes locally (whisper)
   →  an LLM decides what to run  →  it runs the command (safety-gated)  →  speaks the reply (piper)
   →  a small overlay (bottom-right) shows what it heard and did
 ```
 
 ## Requirements
 
-- Arch Linux with **GNOME** (the Super+V keybind is GNOME-specific; on other desktops use the
+- Arch Linux with **GNOME** (the Super+Z keybind is GNOME-specific; on other desktops use the
   HUD hold button or bind `kalyani-ptt.sh` yourself)
 - A microphone and speakers (PipeWire, the Arch default)
 - ~6 GB free disk (AI models), any modern CPU (a GPU speeds up the local LLM a lot)
@@ -29,12 +29,12 @@ cd ~/kalyani
 
 `install.sh` is idempotent — run it again any time to update. It installs system packages
 (pipewire, ollama, uv, ...), creates a Python venv, downloads the AI models (whisper + piper
-voice + a local LLM), binds **Super+V**, and starts the `kalyani` systemd user service.
+voice + a local LLM), binds **Super+Z**, and starts the `kalyani` systemd user service.
 
 ## Use it
 
-1. **Hold Super+V** and talk — release and kalyani acts (true hold-to-talk; install.sh adds
-   you to the `input` group, relogin once to activate). Until then, **tap Super+V** to toggle
+1. **Hold Super+Z** and talk — release and kalyani acts (true hold-to-talk; install.sh adds
+   you to the `input` group, relogin once to activate). Until then, **tap Super+Z** to toggle
    talk on/off.
    A **crystal ball** glows bottom-right showing: state → what you said → the command it ran →
    the reply, spoken sentence-by-sentence as soon as each part is ready.
@@ -62,8 +62,12 @@ Two backends, switchable live in the HUD dropdown (or via `KALYANI_BACKEND=anthr
 
 | Backend | Privacy | Setup |
 |---|---|---|
-| `ollama` (local, default fallback) | 100% offline | nothing — `install.sh` pulls `qwen2.5-coder:7b` and starts the ollama service |
+| `groq` (cloud OSS models, very fast; preferred in `auto` if key set) | only your text leaves the machine | `echo 'GROQ_API_KEY=gsk_...' >> ~/.config/kalyani/env` (model via `GROQ_MODEL`, default `openai/gpt-oss-20b`) |
 | `anthropic` (cloud, best quality) | only your text leaves the machine | `echo 'ANTHROPIC_API_KEY=sk-ant-...' >> ~/.config/kalyani/env && chmod 600 ~/.config/kalyani/env`, then restart: `systemctl --user restart kalyani` |
+| `ollama` (local, automatic fallback) | 100% offline | nothing — `install.sh` pulls `qwen2.5-coder:7b` and starts the ollama service |
+
+If a cloud backend is unreachable or rate-limited (429), kalyani logs a `fallback` entry and
+retries the step on local ollama automatically.
 
 Default is `auto` = Anthropic if a key is configured, otherwise local ollama.
 Pick a different local model with `ollama pull <model>` + `KALYANI_OLLAMA_MODEL=<model>`,
@@ -89,15 +93,29 @@ Since it's push-to-talk, the mic is only live while you hold the key.
 
 | Problem | Check |
 |---|---|
-| Nothing happens on Super+V | `systemctl --user status kalyani` · `journalctl --user -u kalyani -f` · keybind: `gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybindings` |
+| Nothing happens on Super+Z | `systemctl --user status kalyani` · `journalctl --user -u kalyani -f` · keybind: `gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybindings` |
 | It heard nothing | `pactl list sources short` (is your mic the default?) · test: `.venv/bin/python -m kalyani.stt --mic-test --seconds 5` |
 | No voice out | `pactl list sinks short` · test: `.venv/bin/python -m kalyani.tts "hello"` |
 | Local LLM slow / not answering | `ollama list` (model pulled?) · `sudo systemctl status ollama` |
 | HUD missing | it needs a graphical session; headless: run with `--no-hud` |
-| Hold-to-talk does nothing | `groups` should list `input` (install.sh adds it) — **relogin**, then check `journalctl --user -u kalyani` for the keyboard-PTT line; tapping Super+V (toggle) works regardless |
+| Hold-to-talk does nothing | `groups` should list `input` (install.sh adds it) — **relogin**, then check `journalctl --user -u kalyani` for the keyboard-PTT line; tapping Super+Z (toggle) works regardless |
 | Weird transcriptions | room noise — raise `audio.vad_silence_ms` or move the mic; try `stt.model: medium` in `config.local.yaml` |
 
 Re-run `./install.sh` after pulling updates — it's safe and idempotent.
+
+## Build your own UI on kalyani (WebSocket API)
+
+The daemon's HUD server (127.0.0.1:8765) speaks WebSocket at `/ws` for custom frontends:
+
+```
+server -> client (JSON text frames): {"type":"state","data":"listening"}   state|transcript|result|energy|backend
+client -> server: {"type":"ptt_down"}  {"type":"ptt_up"}  {"type":"backend","data":"groq"}
+```
+
+`energy` streams live mic RMS (0..1) while listening — e.g. to scale an orb. A working
+example is the bottom-dock sliding orb in the **[LanaCoded/react-ai-orb](https://github.com/LanaCoded/react-ai-orb)**
+fork (`demo/` — serve the repo root, open `/demo/`). The SSE variant (`GET /events`) plus
+`POST /ptt/start|stop` backs the built-in HUD page.
 
 ## Uninstall
 
