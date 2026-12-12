@@ -1,8 +1,14 @@
 """kalyani daemon.
 
-Push-to-talk (GNOME keybind -> SIGUSR1, or hold the HUD button) -> record from
-mic -> local STT -> LLM agent runs gated bash commands -> local TTS reply,
-with the HUD showing what's happening.
+Push-to-talk (hold Super+V via evdev, or toggle Super+V via the GNOME keybind,
+or hold the crystal ball) -> record from mic -> local STT -> LLM agent runs
+gated bash commands -> streamed local TTS reply, with the HUD showing state.
+
+v2 behaviors:
+- conversation memory: the last `llm.history_turns` exchanges stay in context
+- barge-in: pressing PTT while kalyani is executing/speaking interrupts it
+  (agent stops between steps, paplay is killed mid-sentence) and listens
+- streaming replies: speaks each sentence as soon as it is synthesized
 
 CLI modes for testing without audio:
   python -m kalyani.daemon --once "list the files in my home directory" --speak
@@ -24,10 +30,12 @@ from .config import load_config
 class Daemon:
     def __init__(self, cfg: dict, use_hud: bool = True):
         self.cfg = cfg
-        self.ptt = threading.Event()      # mic is "held" while set
-        self.kick = threading.Event()     # a new request was triggered
-        self.working = False
+        self.ptt = threading.Event()        # mic is "held" while set
+        self.kick = threading.Event()       # a new utterance was triggered
+        self._interrupt = threading.Event() # barge-in: abort current reply
+        self._busy = False
         self._lock = threading.Lock()
+        self.conv: list[dict] = []          # conversation memory (normalized messages)
         self.app = None
         self.hud = None
         if use_hud:
@@ -43,15 +51,25 @@ class Daemon:
     # ---- triggers -----------------------------------------------------
     def _ptt_pressed(self) -> None:
         with self._lock:
-            if self.working:
-                return
-            self.working = True
+            busy = self._busy
+            if not busy:
+                self._busy = True
         self.ptt.set()
+        if busy:
+            # barge-in: interrupt the current reply, then listen
+            self._interrupt.set()
         self.kick.set()
 
     def _sigusr1(self, _signum, _frame) -> None:
-        # GNOME keybind toggles: press = start talking, press again = stop
-        if self.ptt.is_set():
+        # GNOME keybind (toggle): press = start talking, press again = stop;
+        # pressing while busy = barge-in
+        with self._lock:
+            busy = self._busy
+        if busy:
+            self._interrupt.set()
+            self.ptt.set()
+            self.kick.set()
+        elif self.ptt.is_set():
             self.ptt.clear()
         else:
             self._ptt_pressed()
@@ -89,25 +107,33 @@ class Daemon:
                     continue
                 self._emit("transcript", f"you: {transcript}")
                 self._emit("state", "executing")
-                reply, steps = run_request(
-                    transcript, self.cfg,
+                reply, steps, interrupted = run_request(
+                    transcript, self.cfg, conv=self.conv,
+                    should_interrupt=self._interrupt.is_set,
                     on_step=lambda s: self._emit(
                         "result", f"$ {s['command']}\n{s['output'][:300]}"),
                 )
+                if interrupted:  # barged in during the agent run: listen again
+                    self._interrupt.clear()
+                    continue
                 if steps:
                     self._emit("result", f"$ {steps[-1]['command']}\n→ {reply}")
                 else:
                     self._emit("result", f"→ {reply}")
                 self._emit("state", "speaking")
-                tts.speak(reply, self.cfg)
+                barged = tts.speak(reply, self.cfg, interrupt=self._interrupt)
+                if barged:  # barged in mid-sentence: listen again
+                    self._interrupt.clear()
+                    continue
                 self._emit("state", "idle")
             except Exception as exc:  # keep the daemon alive on any error
                 self._emit("state", "idle")
                 self._emit("result", f"error: {exc}")
             finally:
-                self.ptt.clear()
                 with self._lock:
-                    self.working = False
+                    self._busy = False
+                if not self.kick.is_set():
+                    self.ptt.clear()
 
     # ---- run -----------------------------------------------------------
     def run(self) -> None:
@@ -122,6 +148,19 @@ class Daemon:
         signal.signal(signal.SIGUSR1, self._sigusr1)
         signal.signal(signal.SIGTERM, _stop)
         signal.signal(signal.SIGINT, _stop)
+
+        # true hold-to-talk via evdev (falls back to the SIGUSR1 keybind)
+        ptt_cfg = self.cfg.get("ptt", {})
+        if ptt_cfg.get("keyboard", True):
+            try:
+                from .ptt_key import start_keyboard_watcher
+                start_keyboard_watcher(
+                    tuple(ptt_cfg.get("keys", ["KEY_LEFTMETA", "KEY_V"])),
+                    on_press=self._ptt_pressed, on_release=self.ptt.clear)
+            except Exception as exc:
+                print(f"[kalyani] keyboard PTT unavailable ({exc}); "
+                      "the Super+V keybind still works", flush=True)
+
         worker = threading.Thread(target=self._work_loop, daemon=True)
         worker.start()
         if self.app is not None:
@@ -148,7 +187,7 @@ def main() -> None:
     if args.once:
         from . import tts
         from .agent import run_request
-        reply, steps = run_request(args.once, cfg)
+        reply, steps, _interrupted = run_request(args.once, cfg)
         for s in steps:
             print(f"$ {s['command']}\n{s['output'][:500]}\n")
         print("REPLY:", reply)

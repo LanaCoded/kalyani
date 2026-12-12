@@ -82,6 +82,7 @@ PTT (keybind → SIGUSR1, or HUD hold-button)
 - To use the Anthropic backend: put `ANTHROPIC_API_KEY=...` in `~/.config/kalyani/env` (chmod 600), flip HUD dropdown or `KALYANI_BACKEND=anthropic`. Default `llm.backend: auto` = anthropic if key set, else local ollama
 - Repo is PUBLIC: https://github.com/LanaCoded/kalyani — anyone installs via `git clone` + `./install.sh` (idempotent; installs ollama + pulls model, models, Super+V keybind, systemd unit, starts service). User guide: `HOWTO.md`. License: MIT (`LICENSE`)
 - HUD = **crystal ball**: round orb, faint red glow that pulses (state-dependent color/intensity), press-and-hold the ball to talk, right-click for backend/quit menu. Size via `hud.size` in config.yaml
+- v2 daemon (verified 2026-12-12): conversation memory (`llm.history_turns`, shared `conv` trimmed per turn in agent.run_request, returns (reply, steps, interrupted)); barge-in (PTT while busy sets interrupt → agent aborts between steps, paplay killed mid-sentence, worker re-listens); streaming TTS (`tts.speak_stream`, sentence-by-sentence, `audio.play_wav_bytes(wav, interrupt)`); true hold-to-talk via evdev (`kalyani/ptt_key.py`, `ptt.keys`, needs `input` group + relogin — install.sh adds it; SIGUSR1 Super+V toggle remains as fallback)
 - Start the daemon: `systemctl --user start kalyani` (already enabled for login). Logs: `journalctl --user -u kalyani -f`, session log `~/.local/share/kalyani/logs/`
 
 ## Useful Commands

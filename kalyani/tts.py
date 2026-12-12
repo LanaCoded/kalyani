@@ -34,10 +34,25 @@ def synthesize(text: str, cfg: dict | None = None) -> bytes:
     return buf.getvalue()
 
 
-def speak(text: str, cfg: dict | None = None) -> None:
+def speak_stream(text: str, cfg: dict | None = None, interrupt=None) -> bool:
+    """Speak sentence by sentence as soon as each is ready (streaming reply).
+
+    Returns True if playback was interrupted via the `interrupt` event."""
+    import re
+    sentences = [s for s in re.split(r"(?<=[.!?])\s+|\n+", text.strip()) if s.strip()]
+    for sentence in sentences:
+        if interrupt is not None and interrupt.is_set():
+            return True
+        if play_wav_bytes(synthesize(sentence, cfg), interrupt=interrupt):
+            return True
+    return False
+
+
+def speak(text: str, cfg: dict | None = None, interrupt=None) -> bool:
+    """Speak text aloud (streamed sentence-by-sentence). Returns True if interrupted."""
     if not text.strip():
-        return
-    play_wav_bytes(synthesize(text, cfg))
+        return False
+    return speak_stream(text, cfg, interrupt=interrupt)
 
 
 def main() -> None:

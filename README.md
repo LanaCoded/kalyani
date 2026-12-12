@@ -41,9 +41,9 @@ ANTHROPIC_API_KEY=sk-ant-...
 
 ## Use
 
-- **Super+V** toggles talk on/off (GNOME custom keybind; press once to start, again to stop).
-  Or press-and-hold the **crystal ball** itself (bottom-right corner; it glows faint red and
-  pulses brighter while active).
+- **Hold Super+V** to talk, release to go (true hold-to-talk via evdev; tap toggles if the
+  `input` group isn't active yet). Or press-and-hold the **crystal ball** itself (bottom-right;
+  glows faint red, pulses brighter while active). Barge in any time by pressing while it talks.
 - Right-click the ball to switch the LLM backend live (`auto` / `anthropic` / `ollama`) or quit.
 - Test without audio: `python -m kalyani.daemon --once "what's using the most disk space?" --speak`
 - Piece tests: `python -m kalyani.stt --mic-test`, `python -m kalyani.tts "hi"`

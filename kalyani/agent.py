@@ -50,17 +50,34 @@ class SessionLog:
             f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 
-def run_request(transcript: str, cfg: dict | None = None,
-                on_step=None) -> tuple[str, list[dict]]:
-    """Run one voice request. Returns (spoken_reply, steps)."""
+def run_request(transcript: str, cfg: dict | None = None, on_step=None,
+                conv: list[dict] | None = None,
+                should_interrupt=None) -> tuple[str, list[dict], bool]:
+    """Run one voice request. Returns (spoken_reply, steps, interrupted).
+
+    conv: shared conversation history (normalized messages), updated in place
+    and trimmed to the last `llm.history_turns` user turns, so follow-ups work.
+    should_interrupt: callable -> bool; when it returns True the agent stops
+    between steps (barge-in) and reports interrupted=True.
+    """
     cfg = cfg or load_config()
     backend = make_backend(cfg)
     log = SessionLog(cfg["paths"]["log_dir"])
-    messages = [{"role": "user", "content": transcript}]
+    if conv is None:
+        conv = []
+    turns = cfg["llm"].get("history_turns", 4)
+    user_idx = [i for i, m in enumerate(conv) if m.get("role") == "user"]
+    if len(user_idx) > turns:
+        del conv[: user_idx[-turns]]
+    messages = list(conv) + [{"role": "user", "content": transcript}]
     steps: list[dict] = []
     reply = ""
+    interrupted = False
 
     for _ in range(cfg["llm"]["max_steps"]):
+        if should_interrupt is not None and should_interrupt():
+            interrupted = True
+            break
         msg = backend.chat(messages)
         messages.append(msg)
         calls = msg.get("tool_calls") or []
@@ -68,6 +85,9 @@ def run_request(transcript: str, cfg: dict | None = None,
             reply = (msg.get("content") or "").strip() or "Done."
             break
         for call in calls:
+            if should_interrupt is not None and should_interrupt():
+                interrupted = True
+                break
             command = (call.get("arguments") or {}).get("command", "")
             allowed, reason = check(command, cfg["safety"].get("extra_denylist"))
             output = run_bash(command) if allowed else reason
@@ -78,9 +98,13 @@ def run_request(transcript: str, cfg: dict | None = None,
                 on_step(step)
             messages.append({"role": "tool", "tool_call_id": call.get("id", ""),
                              "content": output})
+        if interrupted:
+            break
     else:
-        reply = "I ran out of steps before finishing — try a simpler request."
+        if not interrupted:
+            reply = "I ran out of steps before finishing — try a simpler request."
 
+    conv.extend(messages[len(conv):])
     log.write({"kind": "request", "backend": backend.name, "input": transcript,
-               "steps": steps, "reply": reply})
-    return reply, steps
+               "steps": steps, "reply": reply, "interrupted": interrupted})
+    return reply, steps, interrupted

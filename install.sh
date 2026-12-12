@@ -9,6 +9,8 @@ DATA="$HOME/.local/share/kalyani"
 echo "==> system packages (sudo)"
 sudo pacman -S --needed --noconfirm pipewire pipewire-pulse pipewire-alsa \
     espeak-ng git curl uv ollama
+# input group enables true hold-to-talk (Super+V) via evdev — relogin to activate
+sudo usermod -aG input "$USER" 2>/dev/null || true
 
 echo "==> ollama (local LLM server)"
 sudo systemctl enable --now ollama.service 2>/dev/null || true

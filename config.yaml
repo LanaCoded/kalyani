@@ -12,6 +12,12 @@ llm:
     base_url: http://localhost:11434
     model: qwen2.5-coder:7b   # fully local; pull with: ollama pull qwen2.5-coder:7b
   max_steps: 10               # max bash tool calls per request
+  history_turns: 4            # past exchanges the LLM remembers (follow-ups work)
+
+ptt:
+  keyboard: true              # true hold-to-talk via evdev (needs `input` group, relogin);
+                              # the Super+V GNOME keybind (toggle) always works too
+  keys: [KEY_LEFTMETA, KEY_V]
 
 audio:
   sample_rate: 16000

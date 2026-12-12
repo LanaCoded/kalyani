@@ -33,11 +33,16 @@ voice + a local LLM), binds **Super+V**, and starts the `kalyani` systemd user s
 
 ## Use it
 
-1. **Super+V** — start talking. Press **Super+V** again (or release) — kalyani acts.
+1. **Hold Super+V** and talk — release and kalyani acts (true hold-to-talk; install.sh adds
+   you to the `input` group, relogin once to activate). Until then, **tap Super+V** to toggle
+   talk on/off.
    A **crystal ball** glows bottom-right showing: state → what you said → the command it ran →
-   the reply (which it also speaks aloud).
+   the reply, spoken sentence-by-sentence as soon as each part is ready.
 2. Or press-and-hold the crystal ball itself. Right-click the ball for the menu
    (LLM backend switcher, quit).
+3. It **remembers the last few exchanges**, so follow-ups just work: "open firefox" →
+   "search arch wiki" → "bookmark this page". And you can **barge in**: press to talk while
+   it's speaking and it stops mid-sentence and listens to you.
 3. Try things like:
    - "what's using the most disk space?"
    - "is my battery above 50 percent?"
@@ -89,6 +94,7 @@ Since it's push-to-talk, the mic is only live while you hold the key.
 | No voice out | `pactl list sinks short` · test: `.venv/bin/python -m kalyani.tts "hello"` |
 | Local LLM slow / not answering | `ollama list` (model pulled?) · `sudo systemctl status ollama` |
 | HUD missing | it needs a graphical session; headless: run with `--no-hud` |
+| Hold-to-talk does nothing | `groups` should list `input` (install.sh adds it) — **relogin**, then check `journalctl --user -u kalyani` for the keyboard-PTT line; tapping Super+V (toggle) works regardless |
 | Weird transcriptions | room noise — raise `audio.vad_silence_ms` or move the mic; try `stt.model: medium` in `config.local.yaml` |
 
 Re-run `./install.sh` after pulling updates — it's safe and idempotent.
@@ -104,9 +110,10 @@ gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings "[
 ## Config reference
 
 Defaults in `config.yaml`; override in `config.local.yaml`. Key knobs: `llm.backend`
-(`auto`/`anthropic`/`ollama`), `llm.anthropic.model`, `llm.ollama.model`, `stt.model`
-(`tiny`/`base`/`small`/`medium`...), `tts.voice`, `audio.vad_silence_ms` / `max_utterance_s`,
-`safety.extra_denylist` (extra regexes to refuse), `hud.size` (crystal-ball diameter in px).
+(`auto`/`anthropic`/`ollama`), `llm.anthropic.model`, `llm.ollama.model`, `llm.history_turns`
+(past exchanges remembered), `stt.model` (`tiny`/`base`/`small`/`medium`...), `tts.voice`,
+`audio.vad_silence_ms` / `max_utterance_s`, `safety.extra_denylist` (extra regexes to refuse),
+`hud.size` (crystal-ball diameter in px), `ptt.keyboard` / `ptt.keys` (hold-to-talk combo).
 
 Source layout: `kalyani/audio.py` (mic/VAD/playback) · `stt.py` · `tts.py` · `llm.py` (backends +
 bash tool) · `agent.py` (tool loop + logging) · `gate.py` (denylist) · `hud.py` (overlay) ·

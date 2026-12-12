@@ -86,13 +86,27 @@ def save_wav(path: str, audio_int16: np.ndarray, sr: int = SAMPLE_RATE) -> None:
     sf.write(path, audio_int16, sr, subtype="PCM_16")
 
 
-def play_wav_bytes(wav: bytes) -> None:
-    """Play raw WAV bytes through the default sink via paplay."""
+def play_wav_bytes(wav: bytes, interrupt=None) -> bool:
+    """Play raw WAV bytes through the default sink via paplay.
+
+    If `interrupt` (a threading.Event) gets set during playback, the player is
+    killed and True is returned (barge-in). Returns False when it played fully.
+    """
     with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
         f.write(wav)
         path = f.name
+    proc = subprocess.Popen(["paplay", path], stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL)
     try:
-        subprocess.run(["paplay", path], check=False,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        while proc.poll() is None:
+            if interrupt is not None and interrupt.is_set():
+                proc.kill()
+                proc.wait()
+                return True
+            time.sleep(0.05)
+        return False
     finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
         os.unlink(path)
